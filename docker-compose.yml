@@ -1,0 +1,59 @@
+services:
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: wallet_app
+    ports:
+      - "${APP_PORT}:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file:
+      - config.env
+    environment:
+      # Внутри контейнера приложение всегда слушает 8080.
+      # APP_PORT из config.env задаёт только порт на хосте.
+      APP_PORT: 8080
+      DB_HOST: ${DB_HOST}
+      DB_PORT: ${DB_PORT}
+
+  db:
+    image: postgres:18
+    container_name: wallet_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    ports:
+      - "${POSTGRES_PORT}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql
+      # На чистом volume Postgres применит миграции при первом старте.
+      - ./migrations:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  k6:
+    image: grafana/k6:1.4.2
+    working_dir: /tests
+    volumes:
+      - ./tests/load:/tests:ro
+    environment:
+      BASE_URL: http://app:8080
+      WALLET_ID: ${LOAD_WALLET_ID:-11111111-1111-1111-1111-111111111111}
+      RATE: ${LOAD_RATE:-1000}
+      DURATION: ${LOAD_DURATION:-30s}
+    depends_on:
+      - app
+    command: run /tests/loadtest.js
+    profiles:
+      - testing
+
+volumes:
+  postgres_data:
