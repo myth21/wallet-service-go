@@ -3,9 +3,11 @@
 --
 -- Миграция идемпотентна: её можно применять повторно как через
 -- docker-entrypoint-initdb.d, так и вручную:
---   psql -U wallet -d wallet -f migrations/001_create_wallets.sql
+--   docker compose --env-file config.env exec -T db \
+--     psql -U wallet -d wallet -f /docker-entrypoint-initdb.d/001_create_wallets.sql
+--   (wallet/wallet — значения DB_USER/DB_NAME по умолчанию)
 --
--- Деньги храним в BIGINT в минимальных целочисленных единицах (без копеек),
+-- Деньги храним в BIGINT в целых денежных единицах (без дробной части),
 -- чтобы избежать ошибок округления float/double.
 
 CREATE TABLE IF NOT EXISTS wallets (
@@ -18,6 +20,6 @@ CREATE TABLE IF NOT EXISTS wallets (
 
 COMMENT ON TABLE  wallets            IS 'Балансы электронных кошельков';
 COMMENT ON COLUMN wallets.id         IS 'Идентификатор кошелька (UUID)';
-COMMENT ON COLUMN wallets.balance    IS 'Баланс в минимальных целочисленных единицах, >= 0';
+COMMENT ON COLUMN wallets.balance    IS 'Баланс в целых денежных единицах, >= 0';
 COMMENT ON COLUMN wallets.created_at IS 'Момент создания записи';
 COMMENT ON COLUMN wallets.updated_at IS 'Момент последнего изменения записи';
