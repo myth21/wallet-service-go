@@ -6,7 +6,7 @@ services:
       dockerfile: Dockerfile
     container_name: wallet_app
     ports:
-      - "${APP_PORT}:8080"
+      - "${APP_HOST_PORT}:8080"
     depends_on:
       db:
         condition: service_healthy
@@ -14,8 +14,8 @@ services:
       - config.env
     environment:
       # Внутри контейнера приложение всегда слушает 8080.
-      # APP_PORT из config.env задаёт только порт на хосте.
-      APP_PORT: 8080
+      # APP_HOST_PORT из config.env задаёт только порт на хосте.
+      APP_HOST_PORT: 8080
       DB_HOST: ${DB_HOST}
       DB_PORT: ${DB_PORT}
 
@@ -34,10 +34,29 @@ services:
       # На чистом volume Postgres применит миграции при первом старте.
       - ./migrations:/docker-entrypoint-initdb.d:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      # -h 127.0.0.1: проверяем именно TCP, а не unix-socket.
+      # Во время init-скриптов postgres слушает только socket, поэтому
+      # healthcheck не пропустит app/tests раньше применений миграций.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB"]
       interval: 2s
       timeout: 3s
       retries: 30
+
+  tests:
+    image: golang:1.27-alpine
+    working_dir: /app
+    volumes:
+      - .:/app
+      - go_mod_cache:/go/pkg/mod
+      - go_build_cache:/root/.cache/go-build
+    environment:
+      TEST_DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}?sslmode=disable
+    depends_on:
+      db:
+        condition: service_healthy
+    command: ["go", "test", "./..."]
+    profiles:
+      - testing
 
   k6:
     image: grafana/k6:1.4.2
@@ -57,3 +76,5 @@ services:
 
 volumes:
   postgres_data:
+  go_mod_cache:
+  go_build_cache:

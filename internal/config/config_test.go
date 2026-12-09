@@ -6,7 +6,7 @@ import (
 )
 
 func TestLoad(t *testing.T) {
-	t.Setenv("APP_PORT", "8080")
+	t.Setenv("APP_HOST_PORT", "8080")
 	t.Setenv("DB_HOST", "localhost")
 	t.Setenv("DB_PORT", "5432")
 	t.Setenv("DB_NAME", "wallet")

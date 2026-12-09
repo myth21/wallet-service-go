@@ -1,193 +1,355 @@
-# wallet-service-go
+# Wallet Service
 
-REST-сервис управления балансом кошельков: Go, PostgreSQL, Docker Compose.
+REST API для управления балансом электронных кошельков.
+Сервис разработан в рамках тестового задания.
+
+## Функциональность
+
+- Получение текущего баланса кошелька.
+- Пополнение баланса.
+- Списание средств.
+
+## Технологии
+
+- Go 1.27
+- PostgreSQL 18
+- Docker Compose v2
+- k6
 
 ## Требования
 
-- Docker Desktop / Docker Engine с Compose v2 (`docker compose`);
-- Go 1.27+ — только для локальных тестов.
+- Docker
+- Docker Compose
 
-`make` **не требуется**: все основные команды ниже работают в Linux, macOS,
-Windows PowerShell и CMD.
+## Запуск сервиса
 
-## Быстрый старт
-
-### 1. Создать config.env
-
-Linux / macOS:
+### 1. Получить исходники
 
 ```bash
-cp config.env.example config.env
+git clone https://github.com/myth21/test-wallet-service-go.git
+cd test-wallet-service-go
 ```
 
-Windows PowerShell:
+### 2. Подготовить конфигурацию
 
-```powershell
-Copy-Item config.env.example config.env
-```
+Создайте файл config.env на основе config.env.example и при необходимости измените значения переменных окружения.
+Файл config.env содержит локальные настройки.
 
-Windows CMD:
-
-```bat
-copy config.env.example config.env
-```
-
-### 2. Собрать и запустить
-
-Одинаково для всех ОС:
+### 3. Запустить приложение
 
 ```bash
 docker compose --env-file config.env up -d --build
 ```
 
-На первом старте миграции из `migrations/` применяются автоматически: создаётся
-таблица `wallets` и демо-кошелёк.
+Команда:
+- соберёт Docker-образ приложения;
+- запустит PostgreSQL;
+- дождётся готовности базы данных;
+- выполнит SQL-скрипты миграций при первой инициализации базы;
+- запустит API.
 
-Порты по умолчанию (из `config.env.example`): приложение — `8080` на хосте,
-PostgreSQL — `5433` на хосте. Если вы изменили `APP_PORT` или `POSTGRES_PORT`
-в `config.env`, подставляйте свои значения в примерах ниже (например, при
-`APP_PORT=18080` адрес будет `http://localhost:18080/...`). Внутри контейнера
-приложение всегда слушает `8080`, `APP_PORT` задаёт только порт на хосте.
+Проверить состояние контейнеров:
 
-### 3. Проверить (для значений по умолчанию)
+```bash
+docker compose --env-file config.env ps
+```
 
-Linux / macOS:
+Посмотреть логи:
+
+```bash
+docker compose --env-file config.env logs -f
+```
+
+Остановить приложение:
+
+```bash
+docker compose --env-file config.env stop
+```
+
+### 4. Проверить работу API
+
+По умолчанию корневой endpoint доступен по адресу ```http://localhost:8080```.
+
+Если порт 8080 занят, укажите свободный порт в переменной APP_HOST_PORT файла config.env.
+
+## API
+
+### Получить баланс кошелька
+
+```http
+GET /api/v1/wallets/{walletId}
+```
+
+Пример:
 
 ```bash
 curl http://localhost:8080/api/v1/wallets/550e8400-e29b-41d4-a716-446655440000
 ```
 
-Windows PowerShell / CMD (используйте `curl.exe`, а не алиас PowerShell):
-
-```powershell
-curl.exe http://localhost:8080/api/v1/wallets/550e8400-e29b-41d4-a716-446655440000
-```
-
-Ожидаемый ответ:
+Успешный ответ:
 
 ```json
-{"data":{"walletId":"550e8400-...","balance":1000}}
+{
+  "data": {
+    "id": "550e8400-e29b-41d4-a716-446655440000",
+    "balance": 1000
+  }
+}
 ```
 
-POST — Linux / macOS:
+### Изменить баланс кошелька
 
-```bash
-curl -X POST http://localhost:8080/api/v1/wallet -H "Content-Type: application/json" -d '{"walletId":"550e8400-e29b-41d4-a716-446655440000","operationType":"DEPOSIT","amount":500}'
+```http
+POST /api/v1/wallet
+Content-Type: application/json
 ```
 
-POST — Windows PowerShell (используйте `curl.exe`, одинарные кавычки сохраняют JSON):
-
-```powershell
-curl.exe -X POST http://localhost:8080/api/v1/wallet -H "Content-Type: application/json" -d '{"walletId":"550e8400-e29b-41d4-a716-446655440000","operationType":"DEPOSIT","amount":500}'
-```
-
-POST — Windows CMD (кавычки экранируются):
-
-```bat
-curl.exe -X POST http://localhost:8080/api/v1/wallet -H "Content-Type: application/json" -d "{\"walletId\":\"550e8400-e29b-41d4-a716-446655440000\",\"operationType\":\"DEPOSIT\",\"amount\":500}"
-```
-
-Ошибки возвращаются в едином виде:
+Тело запроса:
 
 ```json
-{"error":{"code":"INSUFFICIENT_FUNDS","message":"Insufficient funds"}}
+{
+  "walletId": "550e8400-e29b-41d4-a716-446655440000",
+  "operationType": "DEPOSIT",
+  "amount": 500
+}
 ```
 
-## Универсальные команды
+Поддерживаемые операции:
 
-| Задача | Команда |
+| Операция | Назначение |
 |---|---|
-| Собрать и запустить | `docker compose --env-file config.env up -d --build` |
-| Запустить без пересборки | `docker compose --env-file config.env up -d` |
-| Логи | `docker compose --env-file config.env logs -f` |
-| Статус | `docker compose --env-file config.env ps` |
-| Перезапустить app | `docker compose --env-file config.env restart app` |
-| Остановить | `docker compose --env-file config.env down` |
-| Остановить и удалить БД | `docker compose --env-file config.env down -v` |
+| `DEPOSIT` | Пополнение баланса |
+| `WITHDRAW` | Списание средств |
 
-Если установлен старый Docker Compose, замените `docker compose` на
-`docker-compose`.
-
-## Тесты
-
-Unit- и handler-тесты (работают на всех ОС):
+Пример пополнения:
 
 ```bash
-go test ./...
+curl -X POST http://localhost:8080/api/v1/wallet \
+  -H "Content-Type: application/json" \
+  -d '{
+    "walletId": "550e8400-e29b-41d4-a716-446655440000",
+    "operationType": "DEPOSIT",
+    "amount": 500
+  }'
 ```
 
-Интеграционные тесты требуют запущенную PostgreSQL:
+Успешный ответ:
 
-```bash
-docker compose --env-file config.env up -d db
+```json
+{
+  "data": {
+    "id": "550e8400-e29b-41d4-a716-446655440000",
+    "balance": 1500
+  }
+}
 ```
 
-В `TEST_DATABASE_URL` порт `5433` — это `POSTGRES_PORT` из `config.env`. Если
-меняли его, замените порт в строке подключения.
+### Пример ошибки
 
-Linux / macOS:
+При попытке списать сумму, превышающую доступный баланс:
 
-```bash
-TEST_DATABASE_URL='postgres://wallet:wallet@127.0.0.1:5433/wallet?sslmode=disable' \
-  go test ./tests/integration/...
+HTTP `409 Conflict`
+
+```json
+{
+  "error": {
+    "code": "INSUFFICIENT_FUNDS",
+    "message": "Insufficient funds"
+  }
+}
 ```
 
-Windows PowerShell:
+### Формат ответов
 
-```powershell
-$env:TEST_DATABASE_URL="postgres://wallet:wallet@127.0.0.1:5433/wallet?sslmode=disable"
-go test ./tests/integration/...
-```
+Успешные ответы содержат объект `data`.
 
-Windows CMD:
+Ошибки содержат объект `error` с двумя полями:
 
-```bat
-set TEST_DATABASE_URL=postgres://wallet:wallet@127.0.0.1:5433/wallet?sslmode=disable && go test ./tests/integration/...
-```
+- `code` - машинно-читаемый код ошибки.
+- `message` - описание ошибки.
 
-Таблицы и миграции тесты применяют сами. Без `TEST_DATABASE_URL` интеграционные
-тесты пропускаются. Флаг `-race` опционален и на Windows требует
-дополнительный toolchain.
-
-Нагрузочный тест k6 и результаты — в `tests/load/README.md`.
-
-## Makefile (Linux / macOS, опционально)
-
-Если установлен `make`, доступны сокращения:
-
-| Команда | Действие |
-|---|---|
-| `make up-d` | `docker compose ... up -d --build` |
-| `make up` | `docker compose ... up --build` |
-| `make run` | `docker compose ... up -d` |
-| `make logs` | `docker compose ... logs -f` |
-| `make ps` | `docker compose ... ps` |
-| `make down` | `docker compose ... down` |
-| `make clean` | `docker compose ... down -v` |
-| `make dev` | БД в Docker, приложение локально через `go run` |
-
-`make dev` рассчитан на POSIX-shell (Linux/macOS). На Windows запускайте всё
-через `docker compose`.
+Для определения результата запроса клиент должен ориентироваться прежде всего на HTTP-статус. Код ошибки в JSON позволяет дополнительно определить конкретную причину.
 
 ## Конфигурация
 
+Все основные параметры приложения задаются через `config.env`.
+
 | Переменная | Назначение |
 |---|---|
-| `APP_PORT` | порт приложения на хосте (по умолчанию `8080`) |
-| `POSTGRES_PORT` | порт PostgreSQL на хосте (по умолчанию `5433`) |
-| `POSTGRES_DB` / `POSTGRES_USER` / `POSTGRES_PASSWORD` | БД в контейнере |
-| `DB_HOST` / `DB_PORT` | адрес БД для приложения (внутри compose — `db:5432`) |
-| `DB_MAX_OPEN_CONNS` / `DB_MAX_IDLE_CONNS` / `DB_CONN_MAX_LIFETIME` | пул соединений |
+| `APP_HOST_PORT` | Порт приложения на хостовой машине |
+| `DB_HOST` | Хост PostgreSQL |
+| `DB_PORT` | Порт PostgreSQL |
+| `DB_NAME` | Имя базы данных |
+| `DB_USER` | Пользователь PostgreSQL |
+| `DB_PASSWORD` | Пароль PostgreSQL |
+| `POSTGRES_DB` | База данных для инициализации контейнера PostgreSQL |
+| `POSTGRES_USER` | Пользователь PostgreSQL для инициализации |
+| `POSTGRES_PASSWORD` | Пароль PostgreSQL для инициализации |
+| `POSTGRES_PORT` | Порт PostgreSQL на хостовой машине |
+| `DB_MAX_OPEN_CONNS` | Максимальное количество открытых соединений с БД |
+| `DB_MAX_IDLE_CONNS` | Максимальное количество простаивающих соединений |
+| `DB_CONN_MAX_LIFETIME` | Максимальное время жизни соединения |
+| `LOAD_WALLET_ID` | UUID кошелька для нагрузочного тестирования |
+| `LOAD_RATE` | Целевое количество запросов в секунду |
+| `LOAD_DURATION` | Продолжительность нагрузочного теста |
 
-`config.env` исключён из git. Внутри контейнера приложение всегда слушает
-`8080`; `APP_PORT` задаёт только порт на хосте.
+### Особенности портов
 
-## Документация
+Внутри Docker-контейнера приложение всегда слушает порт `8080`.
 
-- архитектурные решения, точки расширения и ограничения — `ADR.md`;
-- известные замечания и TODO — `issues.md`;
-- спецификация и план — `sdd/`;
-- нагрузочный тест — `tests/load/README.md`.
+Переменная `APP_HOST_PORT` задаёт внешний порт компьютера, на который пробрасывается порт контейнера.
 
-Если нужна чистая БД: `docker compose --env-file config.env down -v`, затем
-снова `up -d --build`. Миграции применяются только к пустому volume.
+Например:
+
+```env
+APP_HOST_PORT=8090
+```
+
+В таком случае API будет доступно по адресу:
+
+```text
+http://localhost:8090
+```
+
+Внутри Docker-сети приложение по-прежнему доступно по адресу:
+
+```text
+http://app:8080
+```
+
+PostgreSQL внутри Docker-сети доступен по адресу `db:5432`.
+
+## Тестирование
+
+### Запуск всех тестов
+
+```bash
+docker compose --env-file config.env --profile testing run --rm tests
+```
+
+### Запуск тестов с проверкой гонок данных
+
+```bash
+docker compose --env-file config.env --profile testing run --rm tests go test -race ./...
+```
+
+### Запуск только интеграционных тестов
+
+```bash
+docker compose --env-file config.env --profile testing run --rm tests go test ./tests/integration/...
+```
+
+Интеграционные тесты используют PostgreSQL и переменную `TEST_DATABASE_URL`, которая автоматически формируется в Docker Compose.
+
+## Нагрузочное тестирование
+
+Для нагрузочного тестирования используется [k6](https://grafana.com/docs/k6/latest/).
+
+В `config.env` можно задать параметры:
+
+```env
+LOAD_WALLET_ID=11111111-1111-1111-1111-111111111111
+LOAD_RATE=1000
+LOAD_DURATION=30s
+```
+
+Запуск:
+
+```bash
+docker compose --env-file config.env --profile testing run --rm k6
+```
+
+Результаты нагрузочного тестирования выводятся в консоль.
+
+Дополнительные сведения о сценарии и запуске находятся в:
+
+```text
+tests/load/README.md
+```
+
+## Структура сервиса
+
+```text
+.
+├── cmd/wallet/          # Точка входа приложения
+├── internal/
+│   ├── config/          # Конфигурация
+│   ├── database/        # Подключение к PostgreSQL
+│   ├── handler/         # HTTP-обработчики и маршрутизация
+│   ├── model/           # Модели и доменные типы
+│   ├── repository/      # Работа с базой данных
+│   └── service/         # Бизнес-логика
+├── migrations/          # SQL-миграции и начальные данные
+├── tests/
+│   ├── integration/     # Интеграционные и конкурентные тесты
+│   └── load/            # Нагрузочные тесты
+├── Dockerfile
+├── docker-compose.yml
+├── config.env.example
+├── go.mod
+└── go.sum
+```
+
+## Работа с базой данных
+
+При первом запуске на чистом Docker volume SQL-файлы из `migrations/` автоматически выполняются официальным образом PostgreSQL.
+
+**Важно:** init-скрипты PostgreSQL выполняются только при первоначальной инициализации пустого хранилища. Если volume уже существует, повторный запуск контейнера не выполняет миграции заново.
+
+Чтобы полностью удалить контейнеры и данные сервиса и выполнить чистую инициализацию:
+
+```bash
+docker compose --env-file config.env down -v
+docker compose --env-file config.env up -d --build
+```
+
+## Архитектурные особенности
+
+### Разделение ответственности
+
+Приложение разделено на несколько слоёв:
+
+- Handler - принимает HTTP-запросы, проверяет входные данные и формирует ответы.
+- Service - содержит бизнес-логику.
+- Repository - выполняет операции с базой данных.
+- Database - отвечает за подключение к PostgreSQL.
+
+### Конкурентное изменение баланса
+
+Изменение баланса выполняется атомарным SQL-запросом.
+
+Это позволяет избежать ситуации, когда несколько параллельных запросов читают одно и то же значение баланса, а затем перезаписывают результаты друг друга.
+
+Проверка достаточности средств выполняется непосредственно в SQL-запросе на изменение баланса.
+
+### Контексты и таймауты
+
+HTTP-обработчики используют контексты с ограничением времени выполнения.
+
+Контекст передаётся в сервисный слой и далее в запросы к PostgreSQL. Это позволяет отменять работу с базой данных при отмене клиентского запроса или превышении установленного таймаута.
+
+### Обработка ошибок
+
+Ошибки разделены на доменные и HTTP-ошибки.
+
+Сервисный слой возвращает доменные ошибки, а HTTP-обработчик преобразует их в соответствующие HTTP-статусы и JSON-ответы.
+
+## Очистка сервиса
+
+Остановить и удалить контейнеры и сеть:
+
+```bash
+docker compose --env-file config.env down
+```
+
+Удалить образы, созданные для сервиса:
+
+```bash
+docker compose --env-file config.env down --rmi all
+```
+
+Полностью удалить ресурсы сервиса, включая данные PostgreSQL:
+
+```bash
+docker compose --env-file config.env down --rmi all --volumes --remove-orphans
+```
