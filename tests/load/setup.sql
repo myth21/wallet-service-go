@@ -1,7 +1,11 @@
 -- Сброс кошелька для нагрузочного теста k6.
--- Запуск:
+-- Запуск (работает в Linux, macOS, PowerShell и CMD):
+--   docker compose --env-file config.env cp tests/load/setup.sql db:/tmp/setup.sql
 --   docker compose --env-file config.env exec -T db \
---     psql -U wallet -d wallet < tests/load/setup.sql
+--     psql -U wallet -d wallet -f /tmp/setup.sql
+--
+-- wallet/wallet значения DB_USER/DB_NAME по умолчанию.
+-- Если меняли их в config.env, подставьте свои значения.
 --
 -- Кошелёк создаётся, если его нет (например, на пустой БД без seed-миграции),
 -- и всегда приводится к балансу 0. UUID совпадает с migrations/002.

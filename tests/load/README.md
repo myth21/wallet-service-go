@@ -23,8 +23,10 @@ k6 планирует запускать итерации с заданной ч
 
 ```bash
 # 1. Сбросить кошелёк
+#    cp + -f работает одинаково в Linux, macOS, PowerShell и CMD.
+docker compose --env-file config.env cp tests/load/setup.sql db:/tmp/setup.sql
 docker compose --env-file config.env exec -T db \
-  psql -U wallet -d wallet < tests/load/setup.sql
+  psql -U wallet -d wallet -f /tmp/setup.sql
 
 # 2. Прогнать 1000 RPS x 30s
 docker compose --env-file config.env --profile testing run --rm k6
@@ -34,6 +36,9 @@ docker compose --env-file config.env exec -T db \
   psql -U wallet -d wallet -tAc \
   "SELECT balance FROM wallets WHERE id='11111111-1111-1111-1111-111111111111';"
 ```
+
+`wallet` в командах — значения `DB_USER` и `DB_NAME` по умолчанию.
+Если меняли их в `config.env`, подставьте свои.
 
 Другие параметры:
 

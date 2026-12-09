@@ -28,9 +28,7 @@ import (
 // весь пакет пропускается — обычный `go test ./...` остаётся зелёным.
 //
 // Пример запуска:
-//
-//	TEST_DATABASE_URL='postgres://wallet:wallet@127.0.0.1:5433/wallet?sslmode=disable' \
-//	  go test -race ./tests/integration/...
+//	TEST_DATABASE_URL='postgres://wallet:wallet@127.0.0.1:5433/wallet?sslmode=disable' go test -race ./tests/integration/...
 var (
 	testDBOnce sync.Once
 	testDB     *sql.DB

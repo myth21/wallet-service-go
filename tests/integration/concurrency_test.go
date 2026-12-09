@@ -14,8 +14,7 @@ type requestResult struct {
 	err    error
 }
 
-// runConcurrent одновременно отправляет n POST-запросов и возвращает
-// результаты в порядке индексов.
+// runConcurrent одновременно отправляет n POST-запросов и возвращает результаты в порядке индексов.
 func runConcurrent(
 	client *http.Client,
 	url string,
