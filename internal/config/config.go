@@ -38,7 +38,7 @@ func Load() (*Config, error) {
 	}
 
 	cfg := &Config{
-		AppPort:    os.Getenv("APP_HOST_PORT"),
+		AppPort:    os.Getenv("APP_PORT"),
 		DBHost:     os.Getenv("DB_HOST"),
 		DBPort:     os.Getenv("DB_PORT"),
 		DBName:     os.Getenv("DB_NAME"),
@@ -60,7 +60,7 @@ func Load() (*Config, error) {
 func (cfg *Config) Validate() error {
 
 	if cfg.AppPort == "" {
-		return fmt.Errorf("APP_HOST_PORT is required")
+		return fmt.Errorf("APP_PORT is required")
 	}
 
 	if cfg.DBHost == "" {

@@ -12,21 +12,15 @@ services:
         condition: service_healthy
     env_file:
       - config.env
-    environment:
-      # Внутри контейнера приложение всегда слушает 8080.
-      # APP_HOST_PORT из config.env задаёт только порт на хосте.
-      APP_HOST_PORT: 8080
-      DB_HOST: ${DB_HOST}
-      DB_PORT: ${DB_PORT}
 
   db:
     image: postgres:18
     container_name: wallet_db
     restart: unless-stopped
     environment:
-      POSTGRES_DB: ${POSTGRES_DB}
-      POSTGRES_USER: ${POSTGRES_USER}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${DB_NAME}
+      POSTGRES_USER: ${DB_USER}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
     ports:
       - "${POSTGRES_PORT}:5432"
     volumes:
@@ -44,13 +38,17 @@ services:
 
   tests:
     image: golang:1.27-alpine
+    build:
+      context: .
+      dockerfile: Dockerfile.test
     working_dir: /app
     volumes:
       - .:/app
       - go_mod_cache:/go/pkg/mod
       - go_build_cache:/root/.cache/go-build
     environment:
-      TEST_DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}?sslmode=disable
+      CGO_ENABLED: 1
+      TEST_DATABASE_URL: postgres://${DB_USER}:${DB_PASSWORD}@db:5432/${DB_NAME}?sslmode=disable
     depends_on:
       db:
         condition: service_healthy
