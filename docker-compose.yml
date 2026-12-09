@@ -12,6 +12,8 @@ services:
         condition: service_healthy
     env_file:
       - config.env
+    environment:
+      APP_PORT: "8080"
 
   db:
     image: postgres:18
