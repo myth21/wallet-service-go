@@ -1,0 +1,6 @@
+FROM golang:1.27-alpine
+
+# Компилятор и инструменты, необходимые для CGO и go test -race
+RUN apk add --no-cache build-base
+
+WORKDIR /app
