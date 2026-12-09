@@ -6,15 +6,15 @@ import { Counter } from 'k6/metrics';
 //
 // Это не 1000 одновременных запросов, а именно постоянная интенсивность:
 // k6 поддерживает заданное число итераций в секунду. Если сервис не успевает,
-// появятся dropped_iterations — порог ниже не даст тесту «пройти» молча.
+// появятся dropped_iterations - порог ниже не даст тесту «пройти» молча.
 //
 // Запуск через docker compose:
 //   docker compose --env-file config.env --profile testing run --rm k6
 //
 // Переменные окружения:
 //   BASE_URL   (default http://app:8080)
-//   WALLET_ID  (обязательна) — кошелёк, предварительно сброшенный setup.sql
-//   RATE       (default 1000) — итераций в секунду
+//   WALLET_ID  (обязательна) - кошелёк, предварительно сброшенный setup.sql
+//   RATE       (default 1000) - итераций в секунду
 //   DURATION   (default 30s)
 
 const BASE_URL = __ENV.BASE_URL || 'http://app:8080';
@@ -27,7 +27,7 @@ if (!WALLET_ID) {
 }
 
 // Счётчик успешных операций: после прогона баланс кошелька должен быть
-// равен этому числу (каждая успешная итерация — DEPOSIT 1).
+// равен этому числу (каждая успешная итерация - DEPOSIT 1).
 const successfulOps = new Counter('successful_ops');
 
 export const options = {
@@ -80,7 +80,7 @@ export default function () {
   }
 }
 
-// После прогона печатаем финальный баланс через API — удобно сверить
+// После прогона печатаем финальный баланс через API - удобно сверить
 // с successful_ops и с прямым SELECT из PostgreSQL.
 export function teardown() {
   const res = http.get(`${BASE_URL}/api/v1/wallets/${WALLET_ID}`);
