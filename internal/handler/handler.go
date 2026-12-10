@@ -9,6 +9,8 @@ import (
 	"mime"
 	"net/http"
 	"time"
+	"log"
+	"bytes"
 
 	"github.com/google/uuid"
 
@@ -38,7 +40,6 @@ type ErrorResponse struct {
 	Error ErrorDetail `json:"error"`
 }
 
-// Часть контракта не успешного ответа с деатлями
 type ErrorDetail struct {
 	Code    string `json:"code"`
 	Message string `json:"message"`
@@ -61,9 +62,19 @@ const (
 )
 
 func writeJSON(w http.ResponseWriter, status int, data any) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(status)
-	json.NewEncoder(w).Encode(data)
+    var buf bytes.Buffer
+
+    if err := json.NewEncoder(&buf).Encode(data); err != nil {
+        log.Printf("failed to encode JSON response: %v", err)
+        http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+        return
+    }
+
+    w.Header().Set("Content-Type", "application/json")
+    w.WriteHeader(status)
+    if _, err := w.Write(buf.Bytes()); err != nil {
+		log.Printf("failed to write HTTP response: %v", err)
+	}
 }
 
 func writeError(w http.ResponseWriter, status int, code, message string) {
@@ -107,14 +118,12 @@ func writeServiceError(w http.ResponseWriter, err error) {
 func writeContextError(w http.ResponseWriter, ctx context.Context, err error) bool {
 
 	// Временной дидлайн контекста
-	if errors.Is(ctx.Err(), context.DeadlineExceeded) ||
-		errors.Is(err, context.DeadlineExceeded) {
+	if errors.Is(ctx.Err(), context.DeadlineExceeded) || errors.Is(err, context.DeadlineExceeded) {
 		writeError(w, http.StatusGatewayTimeout, CodeTimeout, "Request timeout")
 		return true
 	}
 
-	if errors.Is(ctx.Err(), context.Canceled) ||
-		errors.Is(err, context.Canceled) {
+	if errors.Is(ctx.Err(), context.Canceled) || errors.Is(err, context.Canceled) {
 		return true
 	}
 
@@ -122,70 +131,20 @@ func writeContextError(w http.ResponseWriter, ctx context.Context, err error) bo
 }
 
 func (h *Handler) changeWalletBalanceHandler(w http.ResponseWriter, r *http.Request) {
-
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
 	defer cancel()
 
-	// Для одного POST можно оставить проверку в Handler, но архитектурно можно вынести общее правило в middleware при расширении API
-	contentType, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
-	if err != nil || contentType != "application/json" {
-		writeError(w, http.StatusUnsupportedMediaType, CodeUnsupportedMediaType, "Content-Type must be application/json")
+	req, ok := decodeChangeBalanceRequest(w, r)
+	if !ok {
 		return
 	}
 
-	// Ограничиваем размер тела запроса, превышение лимита будет обнаружено как при чтении основного JSON, так и при проверке дополнительных данных
-	// Если длина известна заранее, отвечаем 413 до разбора JSON:
-	// иначе невалидный oversized-body успеет дать 400 INVALID_JSON.
-	if r.ContentLength > MaxRequestBodySize {
-		writeError(w, http.StatusRequestEntityTooLarge, CodePayloadTooLarge, "Payload too large")
-		return
-	}
-	r.Body = http.MaxBytesReader(w, r.Body, MaxRequestBodySize)
-
-	var req ChangeBalanceRequest
-	decoder := json.NewDecoder(r.Body)
-
-	// Читаем основной JSON
-	if err := decoder.Decode(&req); err != nil {
-		writeDecodeError(w, err)
+	walletID, ok := validateChangeBalanceRequest(w, req)
+	if !ok {
 		return
 	}
 
-	// Проверяем, что тело запроса содержит только один JSON-документ
-	// Любые дополнительные JSON-объекты или другие данные после него запрещены
-	if err := decoder.Decode(&struct{}{}); err != io.EOF {
-		writeDecodeError(w, err)
-		return
-	}
-
-	if req.WalletID == "" {
-		writeError(w, http.StatusBadRequest, CodeInvalidWalletID, "Param `walletId` is required")
-		return
-	}
-
-	if req.OperationType == "" {
-		writeError(w, http.StatusBadRequest, CodeInvalidOperationType, "Param `operationType` is required")
-		return
-	}
-
-	// Проверяем, что amount вообще передан
-	if req.Amount == nil {
-		writeError(w, http.StatusBadRequest, CodeInvalidAmount, "Param `amount` is required")
-		return
-	}
-
-	if *req.Amount <= 0 || *req.Amount > model.MaxAmount {
-		writeError(w, http.StatusBadRequest, CodeInvalidAmount, "Param `amount` must be between 1 and 1000000000000")
-		return
-	}
-
-	walletID, err := uuid.Parse(req.WalletID)
-	if err != nil {
-		writeError(w, http.StatusBadRequest, CodeInvalidWalletID, "Incorrect walletId")
-		return
-	}
-
-	balance, err := h.walletService.ChangeBalance(ctx, walletID.String(), *req.Amount, req.OperationType)
+	balance, err := h.walletService.ChangeBalance(ctx, walletID, *req.Amount, req.OperationType)
 	if err != nil {
 		if writeContextError(w, ctx, err) {
 			return
@@ -197,7 +156,7 @@ func (h *Handler) changeWalletBalanceHandler(w http.ResponseWriter, r *http.Requ
 
 	writeJSON(w, http.StatusOK, WalletResponse{
 		Data: model.Wallet{
-			ID:      walletID.String(),
+			ID:      walletID,
 			Balance: balance,
 		},
 	})
@@ -235,4 +194,71 @@ func (h *Handler) getWalletHandler(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) indexHandler(w http.ResponseWriter, r *http.Request) {
 	fmt.Fprintf(w, "Hello, Wallet Service API!")
+}
+
+func decodeChangeBalanceRequest(w http.ResponseWriter, r *http.Request) (ChangeBalanceRequest, bool) {
+	var req ChangeBalanceRequest
+
+	// Проверяем Content-Type
+	contentType, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
+	if err != nil || contentType != "application/json" {
+		writeError(w, http.StatusUnsupportedMediaType, CodeUnsupportedMediaType, "Content-Type must be application/json")
+		return req, false
+	}
+
+	// Если клиент заранее сообщил размер тела запроса и он превышает установленный лимит, сразу возвращаем 413
+	if r.ContentLength > MaxRequestBodySize {
+		writeError(w, http.StatusRequestEntityTooLarge, CodePayloadTooLarge, "Payload too large")
+		return req, false
+	}
+
+	// Ограничиваем фактический размер тела запроса, даже если Content-Length неизвестен
+	r.Body = http.MaxBytesReader(w, r.Body, MaxRequestBodySize)
+
+	decoder := json.NewDecoder(r.Body)
+
+	// Читаем основной JSON
+	if err := decoder.Decode(&req); err != nil {
+		writeDecodeError(w, err)
+		return req, false
+	}
+
+	// Проверяем отсутствие дополнительных данных после основного JSON
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		writeDecodeError(w, err)
+		return req, false
+	}
+
+	return req, true
+}
+
+func validateChangeBalanceRequest(w http.ResponseWriter, req ChangeBalanceRequest) (string, bool) {
+	if req.WalletID == "" {
+		writeError(w, http.StatusBadRequest, CodeInvalidWalletID, "Param `walletId` is required")
+		return "", false
+	}
+
+	if req.OperationType == "" {
+		writeError(w, http.StatusBadRequest, CodeInvalidOperationType, "Param `operationType` is required")
+		return "", false
+	}
+
+	// Проверяем, что amount вообще передан
+	if req.Amount == nil {
+		writeError(w, http.StatusBadRequest, CodeInvalidAmount, "Param `amount` is required")
+		return "", false
+	}
+
+	if *req.Amount <= 0 || *req.Amount > model.MaxAmount {
+		writeError(w, http.StatusBadRequest, CodeInvalidAmount, "Param `amount` must be between 1 and 1000000000000")
+		return "", false
+	}
+
+	walletID, err := uuid.Parse(req.WalletID)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, CodeInvalidWalletID, "Incorrect walletId")
+		return "", false
+	}
+
+	return walletID.String(), true
 }
