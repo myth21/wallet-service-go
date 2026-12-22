@@ -234,23 +234,23 @@ func decodeChangeBalanceRequest(w http.ResponseWriter, r *http.Request) (ChangeB
 
 func validateChangeBalanceRequest(w http.ResponseWriter, req ChangeBalanceRequest) (string, bool) {
 	if req.WalletID == "" {
-		writeError(w, http.StatusBadRequest, CodeInvalidWalletID, "Param `walletId` is required")
+		writeError(w, http.StatusBadRequest, CodeInvalidWalletID, "Param walletId is required")
 		return "", false
 	}
 
 	if req.OperationType == "" {
-		writeError(w, http.StatusBadRequest, CodeInvalidOperationType, "Param `operationType` is required")
+		writeError(w, http.StatusBadRequest, CodeInvalidOperationType, "Param operationType is required")
 		return "", false
 	}
 
 	// Проверяем, что amount вообще передан
 	if req.Amount == nil {
-		writeError(w, http.StatusBadRequest, CodeInvalidAmount, "Param `amount` is required")
+		writeError(w, http.StatusBadRequest, CodeInvalidAmount, "Param amount is required")
 		return "", false
 	}
 
 	if *req.Amount <= 0 || *req.Amount > model.MaxAmount {
-		writeError(w, http.StatusBadRequest, CodeInvalidAmount, "Param `amount` must be between 1 and 1000000000000")
+		writeError(w, http.StatusBadRequest, CodeInvalidAmount, "Param amount must be between 1 and 1000000000000")
 		return "", false
 	}
 

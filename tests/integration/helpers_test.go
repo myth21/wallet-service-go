@@ -24,11 +24,9 @@ import (
 	"wallet-service-go/internal/service"
 )
 
-// Тесты используют реальный PostgreSQL. Если TEST_DATABASE_URL не задан,
-// весь пакет пропускается — обычный `go test ./...` остаётся зелёным.
-//
+// Тесты используют реальный PostgreSQL. Если TEST_DATABASE_URL не задан, весь пакет пропускается — обычный `go test ./...` остаётся зелёным.
 // Пример запуска:
-//	TEST_DATABASE_URL='postgres://wallet:wallet@127.0.0.1:5433/wallet?sslmode=disable' go test -race ./tests/integration/...
+// TEST_DATABASE_URL='postgres://wallet:wallet@127.0.0.1:5433/wallet?sslmode=disable' go test -race ./tests/integration/...
 var (
 	testDBOnce sync.Once
 	testDB     *sql.DB
@@ -96,9 +94,12 @@ func applyMigrations(ctx context.Context, db *sql.DB) error {
 	}
 	defer conn.Close()
 
+	// Пользовательская блокировка, которую приложение может использовать для координации параллельных процессов.
+	// pg_advisory_lock — блокирующая функция. Если блокировка уже занята, PostgreSQL будет ждать её освобождения.
 	if _, err := conn.ExecContext(ctx, fmt.Sprintf("SELECT pg_advisory_lock(%d)", migrationLockKey)); err != nil {
 		return err
 	}
+	// Когда функция завершится, Go выполнит снятие блокировки.
 	defer conn.ExecContext(context.Background(), fmt.Sprintf("SELECT pg_advisory_unlock(%d)", migrationLockKey))
 
 	for _, path := range files {
@@ -116,6 +117,7 @@ func applyMigrations(ctx context.Context, db *sql.DB) error {
 
 // createWallet создаёт изолированный кошелёк и удаляет его после теста.
 func createWallet(t *testing.T, db *sql.DB, balance int64) string {
+	// При ошибке тестовый фреймворк не упадет, а укажет на место вызова
 	t.Helper()
 
 	id := uuid.NewString()
@@ -129,6 +131,7 @@ func createWallet(t *testing.T, db *sql.DB, balance int64) string {
 		t.Fatalf("insert wallet: %v", err)
 	}
 
+	// Подобно defer
 	t.Cleanup(func() {
 		_, _ = db.ExecContext(context.Background(), "DELETE FROM wallets WHERE id = $1", id)
 	})

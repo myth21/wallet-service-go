@@ -9,7 +9,7 @@ import (
 	"wallet-service-go/internal/repository"
 )
 
-// Fake-репозиторий для тестирования сервиса без настоящей БД.
+// Fake-репозиторий для тестирования сервиса без настоящей БД
 type fakeWalletRepository struct {
 	changeBalanceFunc func(ctx context.Context, id string, delta int64) (int64, error)
 	getBalanceFunc    func(ctx context.Context, id string) (int64, error)
