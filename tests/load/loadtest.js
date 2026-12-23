@@ -1,6 +1,6 @@
 import http from 'k6/http';
 import { check } from 'k6';
-import { Counter } from 'k6/metrics';
+import { Counter, Rate } from 'k6/metrics';
 
 // Нагрузочный сценарий по ТЗ: 1000 RPS на ОДИН кошелёк.
 //
@@ -29,6 +29,7 @@ if (!WALLET_ID) {
 // Счётчик успешных операций: после прогона баланс кошелька должен быть
 // равен этому числу (каждая успешная итерация - DEPOSIT 1).
 const successfulOps = new Counter('successful_ops');
+const server5xx = new Rate('server_5xx');
 
 export const options = {
   scenarios: {
@@ -49,6 +50,8 @@ export const options = {
     // k6 должен реально отправлять все запросы, а не «догонять» позже.
     dropped_iterations: ['count==0'],
     checks: ['rate>0.99'],
+    // Сервер не должен возвращать ошибки HTTP 5xx.
+    server_5xx: ['rate==0'],
     // Хотя бы одна успешная операция (защита от пустого прогона).
     successful_ops: ['count>0'],
   },
@@ -74,6 +77,8 @@ export default function () {
     'no 5xx': (r) => r.status < 500,
     'no transport error': (r) => !r.error,
   });
+
+  server5xx.add(res.status >= 500);
 
   if (ok) {
     successfulOps.add(1);
