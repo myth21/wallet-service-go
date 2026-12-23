@@ -92,7 +92,7 @@ curl http://localhost:8080/api/v1/wallets/550e8400-e29b-41d4-a716-446655440000
 ```json
 {
   "data": {
-    "id": "550e8400-e29b-41d4-a716-446655440000",
+    "walletId": "550e8400-e29b-41d4-a716-446655440000",
     "balance": 1000
   }
 }
@@ -139,7 +139,7 @@ curl -X POST http://localhost:8080/api/v1/wallet \
 ```json
 {
   "data": {
-    "id": "550e8400-e29b-41d4-a716-446655440000",
+    "walletId": "550e8400-e29b-41d4-a716-446655440000",
     "balance": 1500
   }
 }
