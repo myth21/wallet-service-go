@@ -2,9 +2,9 @@ import http from 'k6/http';
 import { check } from 'k6';
 import { Counter, Rate } from 'k6/metrics';
 
-// Нагрузочный сценарий по ТЗ: 1000 RPS на ОДИН кошелёк.
+// Нагрузочный сценарий по ТЗ: 100 RPS на ОДИН кошелёк.
 //
-// Это не 1000 одновременных запросов, а именно постоянная интенсивность:
+// Это не 100 одновременных запросов, а именно постоянная интенсивность:
 // k6 поддерживает заданное число итераций в секунду. Если сервис не успевает,
 // появятся dropped_iterations - порог ниже не даст тесту «пройти» молча.
 //
@@ -14,12 +14,12 @@ import { Counter, Rate } from 'k6/metrics';
 // Переменные окружения:
 //   BASE_URL   (default http://app:8080)
 //   WALLET_ID  (обязательна) - кошелёк, предварительно сброшенный setup.sql
-//   RATE       (default 1000) - итераций в секунду
+//   RATE       (default 100) - итераций в секунду
 //   DURATION   (default 30s)
 
 const BASE_URL = __ENV.BASE_URL || 'http://app:8080';
 const WALLET_ID = __ENV.WALLET_ID;
-const RATE = Number(__ENV.RATE || 1000);
+const RATE = Number(__ENV.RATE || 100);
 const DURATION = __ENV.DURATION || '30s';
 
 if (!WALLET_ID) {

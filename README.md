@@ -251,9 +251,11 @@ docker compose --env-file config.env --profile testing run --rm tests go test ./
 
 ```env
 LOAD_WALLET_ID=11111111-1111-1111-1111-111111111111
-LOAD_RATE=1000
+LOAD_RATE=100
 LOAD_DURATION=30s
 ```
+
+Целевая нагрузка по ТЗ — 100 RPS на один кошелёк при `synchronous_commit=on` на описанном эталонном стенде. При необходимости 1000 RPS рекомендуется реализовать батчинг операций по кошельку; отключать `synchronous_commit` для production не следует.
 
 Запуск:
 

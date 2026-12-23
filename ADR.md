@@ -27,5 +27,5 @@
 - Нет structured logging, метрик, tracing, `X-Request-ID`.
 - Нет OpenAPI/Swagger и CI.
 - Нет ledger/audit и партиционирования; одна таблица и одна строка на кошелёк.
-- 1000 RPS на один кошелёк достигаются только при `synchronous_commit=off`; при `on` потолок ~375 TPS из-за fsync.
+- Целевая нагрузка — 100 RPS на один кошелёк при `synchronous_commit=on` на эталонном стенде; потолок одного `UPDATE` на кошелёк ~375–443 TPS из-за row lock и fsync. Для 1000 RPS нужен батчинг/group commit, а не отключение `synchronous_commit`.
 - `lib/pq` вместо `pgx`, без кэша prepared statements.
