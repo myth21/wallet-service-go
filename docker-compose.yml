@@ -4,7 +4,6 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    container_name: wallet_app
     ports:
       - "${APP_HOST_PORT}:8080"
     depends_on:
@@ -17,7 +16,6 @@ services:
 
   db:
     image: postgres:18
-    container_name: wallet_db
     restart: unless-stopped
     environment:
       POSTGRES_DB: ${DB_NAME}
@@ -39,7 +37,6 @@ services:
       retries: 30
 
   tests:
-    image: golang:1.27-alpine
     build:
       context: .
       dockerfile: Dockerfile.test
