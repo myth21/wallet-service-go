@@ -44,7 +44,7 @@ func (r *WalletRepository) ChangeBalance(ctx context.Context, id string, delta i
 		}
 
 		// UPDATE не обновил ни одной строки
-		
+
 		// Проверяем, существует ли кошелёк
 		exists, existsErr := r.walletExists(ctx, id)
 		if existsErr != nil {

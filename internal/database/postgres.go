@@ -4,8 +4,12 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	_ "github.com/lib/pq"
+	"net"
+	"net/url"
 	"time"
+
+	_ "github.com/lib/pq"
+
 	"wallet-service-go/internal/config"
 )
 
@@ -14,16 +18,15 @@ type PostgresDB struct {
 }
 
 func NewDB(cfg *config.Config) (*PostgresDB, error) {
-	dsn := fmt.Sprintf(
-		"postgres://%s:%s@%s:%s/%s?sslmode=disable",
-		cfg.DBUser,
-		cfg.DBPassword,
-		cfg.DBHost,
-		cfg.DBPort,
-		cfg.DBName,
-	)
+	u := &url.URL{
+		Scheme:   "postgres",
+		User:     url.UserPassword(cfg.DBUser, cfg.DBPassword),
+		Host:     net.JoinHostPort(cfg.DBHost, cfg.DBPort),
+		Path:     cfg.DBName,
+		RawQuery: "sslmode=disable",
+	}
 
-	db, err := sql.Open("postgres", dsn)
+	db, err := sql.Open("postgres", u.String())
 	if err != nil {
 		return nil, err
 	}
@@ -37,6 +40,7 @@ func NewDB(cfg *config.Config) (*PostgresDB, error) {
 	defer cancel()
 
 	if err := db.PingContext(ctx); err != nil {
+		_ = db.Close()
 		return nil, fmt.Errorf("database connection failed: %w", err)
 	}
 

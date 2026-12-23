@@ -1,16 +1,16 @@
 package handler
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"mime"
 	"net/http"
 	"time"
-	"log"
-	"bytes"
 
 	"github.com/google/uuid"
 
@@ -62,17 +62,17 @@ const (
 )
 
 func writeJSON(w http.ResponseWriter, status int, data any) {
-    var buf bytes.Buffer
+	var buf bytes.Buffer
 
-    if err := json.NewEncoder(&buf).Encode(data); err != nil {
-        log.Printf("failed to encode JSON response: %v", err)
-        http.Error(w, "Internal Server Error", http.StatusInternalServerError)
-        return
-    }
+	if err := json.NewEncoder(&buf).Encode(data); err != nil {
+		log.Printf("failed to encode JSON response: %v", err)
+		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+		return
+	}
 
-    w.Header().Set("Content-Type", "application/json")
-    w.WriteHeader(status)
-    if _, err := w.Write(buf.Bytes()); err != nil {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	if _, err := w.Write(buf.Bytes()); err != nil {
 		log.Printf("failed to write HTTP response: %v", err)
 	}
 }
@@ -123,7 +123,7 @@ func writeContextError(w http.ResponseWriter, ctx context.Context, err error) bo
 		return true
 	}
 
-	if errors.Is(ctx.Err(), context.Canceled) || errors.Is(err, context.Canceled) {
+	if errors.Is(ctx.Err(), context.Canceled) {
 		return true
 	}
 

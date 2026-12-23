@@ -52,7 +52,7 @@ func (s *WalletService) ChangeBalance(ctx context.Context, id string, amount int
 }
 
 func (s *WalletService) GetBalance(ctx context.Context, id string) (int64, error) {
-	
+
 	balance, err := s.repo.GetBalance(ctx, id)
 	if errors.Is(err, repository.ErrWalletNotFound) {
 		return 0, model.ErrWalletNotFound
